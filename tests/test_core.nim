@@ -80,6 +80,28 @@ proc main() {.raises.} =
     check getInt(at(t.root, "/a/1")), 20
     check kind(at(t.root, "/a/9")), JNull
 
+  block duplicate_keys:
+    var top = parseJsonLimited("""{"a":1,"a":2}""")
+    check hasError(top), true
+    check errorMsg(top), "duplicate object key"
+
+    var nested = parseJsonLimited("""{"a":{"b":1,"b":2}}""")
+    check hasError(nested), true
+
+    var inArray = parseJsonLimited("""[{"a":1},{"a":1,"a":2}]""")
+    check hasError(inArray), true
+
+    var escaped = parseJsonLimited("""{"a":1,"\u0061":2}""")
+    check hasError(escaped), true
+
+    var caseDiff = parseJsonLimited("""{"a":1,"A":2}""")
+    check hasError(caseDiff), false
+
+    var optedOut = parseJsonLimited("""{"a":1,"a":2}""",
+                                    rejectDuplicateKeys = false)
+    check hasError(optedOut), false
+    check len(optedOut.root), 2
+
   echo "jot core tests passed"
 
 try: main()

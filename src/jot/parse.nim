@@ -7,8 +7,11 @@
 ## API rather than inside it.
 ##
 ## Use this module for any input that crosses a trust boundary. Every failure
-## (syntax error, empty input, trailing text, too much nesting) produces one
-## `(null "message")` tree instead of a partial document.
+## (syntax error, empty input, trailing text, too much nesting, duplicate
+## object member names) produces one `(null "message")` tree instead of a
+## partial document. Duplicate member names are rejected by default because a
+## document with them has no single interoperable meaning; pass
+## `rejectDuplicateKeys = false` only for a producer you control.
 
 import std/[json, parsejson, streams, parseutils, assertions]
 import jot/common
@@ -17,8 +20,9 @@ export parsejson
 
 type
   ParseState = object
-    ok: bool          ## false once any structural error was seen
-    msg: string       ## the first diagnostic
+    ok: bool                  ## false once any structural error was seen
+    msg: string               ## the first diagnostic
+    rejectDuplicateKeys: bool ## object member names must be unique
 
 proc fail(p: var JsonParser; s: var ParseState; err: JsonError) {.inline.} =
   ## Record the diagnostic of token `p` as the first error and stop.
@@ -39,10 +43,22 @@ proc parseObject(p: var JsonParser; buf: var TokenBuf; depth, maxDepth: int;
                  s: var ParseState) =
   buf.openTag JKObject.tagId
   discard getTok(p)
+  var keys: seq[string] = @[]
   while p.tok != tkCurlyRi and p.tok != tkEof:
     if p.tok != tkString:
       fail(p, s, errStringExpected)
       break
+    if s.rejectDuplicateKeys:
+      var duplicate = false
+      for k in keys:
+        if k == p.a:
+          duplicate = true
+          break
+      if duplicate:
+        s.ok = false
+        s.msg = "duplicate object key"
+        break
+      keys.add p.a
     buf.openTag JKKv.tagId
     buf.addStrLit p.a
     discard getTok(p)
@@ -133,12 +149,13 @@ proc parseValue(p: var JsonParser; buf: var TokenBuf; depth, maxDepth: int;
     fail(p, s, errExprExpected)
     discard getTok(p)
 
-proc parseInto(stream: Stream; filename: string; maxDepth: int): JsonTree =
+proc parseInto(stream: Stream; filename: string; maxDepth: int;
+               rejectDuplicateKeys: bool): JsonTree =
   var p = default(JsonParser)
   open(p, stream, filename)
   discard getTok(p)
   var t = createJsonTree()
-  var s = ParseState(ok: true, msg: "")
+  var s = ParseState(ok: true, msg: "", rejectDuplicateKeys: rejectDuplicateKeys)
   parseValue(p, t.buf, 0, maxDepth, s)
   if s.ok and p.tok != tkEof:
     # Trailing input after the document (`[1] [2]`, `{} x`).
@@ -153,22 +170,31 @@ proc parseInto(stream: Stream; filename: string; maxDepth: int): JsonTree =
     result = errorTree(s.msg)
 
 proc parseJsonLimited*(stream: Stream; filename = "";
-                       maxDepth = JotMaxDepth): JsonTree =
+                       maxDepth = JotMaxDepth;
+                       rejectDuplicateKeys = true): JsonTree =
   ## Parse from a stream, refusing documents nested deeper than `maxDepth`.
-  ## On any parse error the result is one `(null "message")` node; the
-  ## diagnostic is available through `errorMsg(tree)`.
-  result = parseInto(stream, filename, maxDepth)
+  ## Duplicate object member names are rejected unless
+  ## `rejectDuplicateKeys = false`. On any parse error the result is one
+  ## `(null "message")` node; the diagnostic is available through
+  ## `errorMsg(tree)`.
+  result = parseInto(stream, filename, maxDepth, rejectDuplicateKeys)
 
 proc parseJsonLimited*(buffer: string; filename = "input";
-                       maxDepth = JotMaxDepth): JsonTree =
-  ## Parse a string. On failure the result is one `(null "message")` tree;
-  ## use `hasError` and `errorMsg` to inspect it.
-  result = parseInto(newStringStream(buffer), filename, maxDepth)
+                       maxDepth = JotMaxDepth;
+                       rejectDuplicateKeys = true): JsonTree =
+  ## Parse a string. Duplicate object member names are rejected unless
+  ## `rejectDuplicateKeys = false`. On failure the result is one
+  ## `(null "message")` tree; use `hasError` and `errorMsg` to inspect it.
+  result = parseInto(newStringStream(buffer), filename, maxDepth,
+                     rejectDuplicateKeys)
 
-proc parseFileLimited*(filename: string; maxDepth = JotMaxDepth): JsonTree =
+proc parseFileLimited*(filename: string; maxDepth = JotMaxDepth;
+                       rejectDuplicateKeys = true): JsonTree =
   ## Parse a file. An unreadable file gives a `(null "cannot open")` document.
+  ## Duplicate object member names are rejected unless
+  ## `rejectDuplicateKeys = false`.
   var fs = newFileStream(filename, fmRead)
   if fs == nil:
     result = errorTree(filename & " Error: cannot open file")
   else:
-    result = parseInto(fs, filename, maxDepth)
+    result = parseInto(fs, filename, maxDepth, rejectDuplicateKeys)

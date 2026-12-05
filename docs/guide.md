@@ -153,6 +153,9 @@ Three entry points:
 | `parseJsonLimited(stream, filename)` | a stream you already own |
 | `parseFileLimited(path)` | a file, including open errors |
 
+All three reject duplicate object member names by default. Pass
+`rejectDuplicateKeys = false` only for JSON produced by a system you control.
+
 `maxDepth` defaults to `JotMaxDepth = 256`. Lower it for request handlers and
 other narrow formats. Raise it only when the document really needs it: every
 later walker recurses once per level.
@@ -163,8 +166,8 @@ where the depth limit lives.
 
 Failure behaviour:
 
-- A syntax error, an empty input, trailing text or too much nesting returns one
-  `(null "message")` document.
+- A syntax error, an empty input, trailing text, too much nesting or a
+  duplicate object member name returns one `(null "message")` document.
 - A partial document is never returned.
 - `hasError(tree)` says whether it failed; `errorMsg(tree)` says why.
 - The result is still a well-formed tree, so every reader can walk it safely.
@@ -560,8 +563,8 @@ two-step form with your own `opts`.
 
 ### `jot/parse`
 
-- `parseJsonLimited(string; filename = "input"; maxDepth = JotMaxDepth)`
-- `parseJsonLimited(Stream; filename = ""; maxDepth = JotMaxDepth)`
+- `parseJsonLimited(string; filename = "input"; maxDepth = JotMaxDepth; rejectDuplicateKeys = true)`
+- `parseJsonLimited(Stream; filename = ""; maxDepth = JotMaxDepth; rejectDuplicateKeys = true)`
 - `parseFileLimited(filename; maxDepth = JotMaxDepth)`
 - re-exports `std/parsejson`
 

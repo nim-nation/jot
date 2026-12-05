@@ -84,10 +84,12 @@ else:
   echo len(tree.root)
 ```
 
-Any syntax error or over-depth document becomes one `(null "message")` tree,
-never a partial document. `maxDepth` defaults to `JotMaxDepth = 256`; lower it
-for narrow formats. `parseFileLimited` also turns an unreadable file into an
-error tree.
+Any syntax error, over-depth document or duplicate object member name becomes
+one `(null "message")` tree, never a partial document. `maxDepth` defaults to
+`JotMaxDepth = 256`; lower it for narrow formats. Duplicate keys are rejected by
+default (`rejectDuplicateKeys = true`) because a document with them has no
+single interoperable meaning. `parseFileLimited` also turns an unreadable file
+into an error tree.
 
 See [Parsing](docs/guide.md#parsing-untrusted-input).
 
@@ -191,7 +193,7 @@ The reader applies declared defaults and honours `allowMissingKeys`,
 
 | Failure | Result |
 |---------|--------|
-| Invalid/empty/trailing JSON, or nesting over `maxDepth` | one `(null "message")` tree |
+| Invalid/empty/trailing JSON, nesting over `maxDepth`, or duplicate object keys | one `(null "message")` tree |
 | Builder/writer nesting over `maxDepth` | assertion |
 | Unbalanced builder/writer, wrong `key`/`put` order | assertion |
 | Type mismatch or missing/extra key in `fromJson` | `ValueError`, reason in `opts.readError` |

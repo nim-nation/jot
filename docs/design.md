@@ -37,6 +37,10 @@ part the depth limit sits in.
 
 Failure policy: the first structural error stops the walk, the partially built
 buffer is abandoned, and the result is one `(null "message")` document.
+Duplicate object member names are a structural error by default: `parseObject`
+keeps the decoded member names of the object it is parsing and rejects a repeat
+before the value is read. Escape spellings are compared after decoding, so
+`"a"` and `"\u0061"` collide.
 Consequences:
 
 - A malformed document is never readable as a shorter valid one.
@@ -94,7 +98,8 @@ re-parsing type names.
 
 ## Depth and termination
 
-- Parser: `depth >= maxDepth` before opening a container.
+- Parser: `depth >= maxDepth` before opening a container; duplicate object
+  member names are rejected per object unless `rejectDuplicateKeys = false`.
 - Builder and writer: `stack.len >= maxDepth` in `openContainer`.
 - Renderers (`$`, `pretty`): `depth > JotMaxDepth` aborts with an assertion
   instead of growing the stack. `==` and `elem` trust the same invariant: every
