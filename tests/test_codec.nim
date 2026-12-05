@@ -15,11 +15,22 @@ proc main() {.raises.} =
   var t = toJson(u)
   echo $t
   echo writeJson(u)
+
   var parsed = parseJsonLimited($t)
   var c = parsed.root
   var opts = JsonOptions()
   let back = fromJson(c, User, opts)
   echo back.id, " ", back.name, " ", back.role
+
+  # Discriminator round trip: toJson writes it, fromJson skips it, writeJson
+  # emits it too.
+  var typed = JsonOptions(typeFieldName: "type")
+  var tagged = toJson(u, typed)
+  echo $tagged
+  echo writeJson(u, typed)
+  var tp = parseJsonLimited($tagged)
+  var tc = tp.root
+  echo "tagged back: ", fromJson(tc, User, typed).id
 
   var missing = parseJsonLimited("""{"id":2,"name":"Bob"}""")
   var mc = missing.root

@@ -250,6 +250,10 @@ proc transformDerive(input: NifCursor): NifBuilder =
   # toJson over the flat buffer.
   var code = "proc toJson*(t: var JsonTree; x: " & typeName & "; opts: JsonOptions) =\n"
   code.add "  t.buf.openTag JKObject.tagId\n"
+  code.add "  if opts.typeFieldName.len > 0:\n"
+  code.add "    t.buf.buildTree JKKv.tagId:\n"
+  code.add "      t.buf.addStrLit opts.typeFieldName\n"
+  code.add "      t.buf.addStrLit \"" & typeName & "\"\n"
   for name in names:
     code.add "  t.buf.buildTree JKKv.tagId:\n"
     code.add "    t.buf.addStrLit \"" & name & "\"\n"
@@ -258,6 +262,9 @@ proc transformDerive(input: NifCursor): NifBuilder =
   # writeJson straight to text.
   code.add "proc writeJson*(w: var JsonWriter; x: " & typeName & "; opts: JsonOptions) =\n"
   code.add "  objectStart(w)\n"
+  code.add "  if opts.typeFieldName.len > 0:\n"
+  code.add "    key(w, opts.typeFieldName)\n"
+  code.add "    put(w, \"" & typeName & "\")\n"
   for name in names:
     code.add "  key(w, \"" & name & "\")\n"
     code.add "  writeJson(w, x." & name & ", opts)\n"
@@ -280,6 +287,9 @@ proc transformDerive(input: NifCursor): NifBuilder =
     code.add "          inc c.c\n"
     code.add "          result." & names[i] & " = fromJson(c, JotType" & $i & ", opts)\n"
     code.add "          JotSeen" & $i & " = true\n"
+  code.add "        elif opts.typeFieldName.len > 0 and jsonKeyIs(c, opts.typeFieldName):\n"
+  code.add "          inc c.c\n"
+  code.add "          skip c.c\n"
   code.add "        else:\n"
   code.add "          inc c.c\n"
   code.add "          if not opts.allowExtraKeys: jsonFail(opts, \"extra member\")\n"
