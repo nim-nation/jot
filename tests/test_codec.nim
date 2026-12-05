@@ -1,0 +1,55 @@
+import std/[json, syncio, opt]
+import jot
+
+type Role = enum user, admin
+type User = object
+  id: int
+  name: string
+  email: Opt[string]
+  role: Role = Role.user
+
+deriveJson(User)
+
+proc main() {.raises.} =
+  let u = User(id: 1, name: "Ada", email: none[string](), role: Role.admin)
+  var t = toJson(u)
+  echo $t
+  echo writeJson(u)
+  var parsed = parseJsonLimited($t)
+  var c = parsed.root
+  var opts = JsonOptions()
+  let back = fromJson(c, User, opts)
+  echo back.id, " ", back.name, " ", back.role
+
+  var missing = parseJsonLimited("""{"id":2,"name":"Bob"}""")
+  var mc = missing.root
+  var mo = JsonOptions()
+  try:
+    discard fromJson(mc, User, mo)
+    echo "missing: no error"
+  except ErrorCode:
+    echo "missing: ", mo.readError
+
+  var relaxed = parseJsonLimited("""{"id":2,"name":"Bob"}""")
+  var rc = relaxed.root
+  var ro = JsonOptions(allowMissingKeys: true)
+  let r = fromJson(rc, User, ro)
+  echo "relaxed: ", r.id, " ", r.role, " ", r.email.isNone
+
+  var extra = parseJsonLimited("""{"id":3,"name":"C","email":null,"role":"user","x":1}""")
+  var ec = extra.root
+  var eo = JsonOptions()
+  try:
+    discard fromJson(ec, User, eo)
+    echo "extra: no error"
+  except ErrorCode:
+    echo "extra: ", eo.readError
+
+  var extraOk = parseJsonLimited("""{"id":3,"name":"C","email":null,"role":"user","x":1}""")
+  var xc = extraOk.root
+  var xo = JsonOptions(allowExtraKeys: true)
+  let x = fromJson(xc, User, xo)
+  echo "extraOk: ", x.id, " ", x.role
+
+try: main()
+except ErrorCode as e: echo "unexpected ", e
