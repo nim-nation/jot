@@ -5,9 +5,14 @@
 ## plugs into std/json's existing dispatch.
 
 import std/json
+import jot/common
 import jot/dom
+import jot/parse
 
-template deriveJson*(T: typed; opts: untyped = nil): untyped {.plugin: "deps/jotplugin".}
+when defined(nimony):
+  {.feature: "untyped".}   # generic bodies are sem-checked at instantiation
+
+template deriveJson*(T: typed; rename: untyped = nil; skip: untyped = nil): untyped {.plugin: "deps/jotplugin".}
 
 proc jsonExpect*(opts: var JsonOptions; c: JsonNode; what: string) {.raises.} =
   ## Record a type mismatch and raise, mirroring std/json's reader errors.
@@ -22,3 +27,17 @@ proc jsonFail*(opts: var JsonOptions; msg: string) {.raises.} =
 proc jsonKeyIs*(c: JsonNode; key: string): bool =
   ## Compare the current object key without allocating a string.
   strEquals(c.c, key)
+
+proc parseJsonAs*[T](text: string; maxDepth = JotMaxDepth;
+                     opts = JsonOptions()): T {.raises.} =
+  ## Parse `text` and decode it straight into `T`. A parse error raises with
+  ## the parser's diagnostic, so callers get one entry point for both stages.
+  var t = parseJsonLimited(text, maxDepth = maxDepth)
+  var o = JsonOptions()
+  o.allowMissingKeys = opts.allowMissingKeys
+  o.allowExtraKeys = opts.allowExtraKeys
+  o.typeFieldName = opts.typeFieldName
+  if hasError(t):
+    jsonFail(o, errorMsg(t))
+  var c = t.root
+  result = fromJson(c, T, o)

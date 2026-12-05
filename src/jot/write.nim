@@ -15,6 +15,7 @@ type
   Frame = object
     isObject: bool
     first: bool
+    expectsValue: bool
 
   JsonWriter* = object
     s: string
@@ -27,7 +28,11 @@ proc initJsonWriter*(maxDepth = JotMaxDepth): JsonWriter =
 proc beforeValue(w: var JsonWriter) =
   if w.stack.len > 0:
     let top = w.stack.len - 1
-    if not w.stack[top].isObject:
+    if w.stack[top].isObject:
+      assert w.stack[top].expectsValue,
+             "jot: object value without a preceding key"
+      w.stack[top].expectsValue = false
+    else:
       if not w.stack[top].first: w.s.add ','
       w.stack[top].first = false
 
@@ -36,12 +41,14 @@ proc openContainer(w: var JsonWriter; isObject: bool) =
   if w.stack.len >= w.maxDepth:
     raiseAssert "jot: JSON nesting exceeds JsonWriter.maxDepth"
   w.s.add (if isObject: '{' else: '[')
-  w.stack.add Frame(isObject: isObject, first: true)
+  w.stack.add Frame(isObject: isObject, first: true, expectsValue: false)
 
 proc closeContainer(w: var JsonWriter; isObject: bool) =
   assert w.stack.len > 0, "jot: close without open"
-  assert w.stack[w.stack.len - 1].isObject == isObject, "jot: container mismatch"
-  w.stack.setLen(w.stack.len - 1)
+  let top = w.stack.len - 1
+  assert w.stack[top].isObject == isObject, "jot: container mismatch"
+  assert not w.stack[top].expectsValue, "jot: object member without a value"
+  w.stack.setLen(top)
   w.s.add (if isObject: '}' else: ']')
 
 proc objectStart*(w: var JsonWriter) = w.openContainer(true)
@@ -52,8 +59,10 @@ proc arrayEnd*(w: var JsonWriter) = w.closeContainer(false)
 proc key*(w: var JsonWriter; k: string) =
   assert w.stack.len > 0 and w.stack[w.stack.len - 1].isObject, "jot: key outside object"
   let top = w.stack.len - 1
+  assert not w.stack[top].expectsValue, "jot: two keys without a value"
   if not w.stack[top].first: w.s.add ','
   w.stack[top].first = false
+  w.stack[top].expectsValue = true
   escapeJson(k, w.s)
   w.s.add ':'
 

@@ -70,6 +70,11 @@ body (`deferExpansion`), and requires an object type. For each field it emits:
   `allowMissingKeys` check. Declared field defaults are assigned before the
   member loop.
 
+Optional arguments map a Nim field to a document key (`{"name":
+"full_name"}`) and drop fields from the codec (`["email"]`); both are checked
+against the declared fields, so a typo is a compile error instead of a silent
+mismatch. A repeated `deriveJson` for the same type would generate duplicate
+overloads, so one type has exactly one codec.
 The generated Nim text is parsed with `nimparser` and the concrete field types
 and default expressions are substituted as NIF subtrees, so nothing depends on
 re-parsing type names.

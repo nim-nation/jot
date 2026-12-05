@@ -8,10 +8,16 @@ type User = object
   email: Opt[string]
   role: Role = Role.user
 
+type Account = object
+  id: int
+  name: string
+  email: Opt[string]
+
 deriveJson(User)
+deriveJson(Account, {"name": "full_name"}, ["email"])
 
 proc main() {.raises.} =
-  let u = User(id: 1, name: "Ada", email: none[string](), role: Role.admin)
+  let u = User(id: 1, name: "Ada", email: some("a@b"), role: Role.admin)
   var t = toJson(u)
   echo $t
   echo writeJson(u)
@@ -20,10 +26,8 @@ proc main() {.raises.} =
   var c = parsed.root
   var opts = JsonOptions()
   let back = fromJson(c, User, opts)
-  echo back.id, " ", back.name, " ", back.role
+  echo back.id, " ", back.name, " ", back.role, " ", back.email.get("?")
 
-  # Discriminator round trip: toJson writes it, fromJson skips it, writeJson
-  # emits it too.
   var typed = JsonOptions(typeFieldName: "type")
   var tagged = toJson(u, typed)
   echo $tagged
@@ -31,6 +35,14 @@ proc main() {.raises.} =
   var tp = parseJsonLimited($tagged)
   var tc = tp.root
   echo "tagged back: ", fromJson(tc, User, typed).id
+
+  let acc = Account(id: 5, name: "ACME", email: some("x@y"))
+  echo writeJson(acc)
+  let accBack = parseJsonAs[Account]("""{"id":5,"full_name":"ACME"}""")
+  echo "account: ", accBack.id, " ", accBack.name, " ", accBack.email.isNone
+
+  var direct = parseJsonAs[User]("""{"id":9,"name":"Z","email":null,"role":"admin"}""")
+  echo "parseJsonAs: ", direct.id, " ", direct.role
 
   var missing = parseJsonLimited("""{"id":2,"name":"Bob"}""")
   var mc = missing.root

@@ -48,6 +48,35 @@ echo writeJson(u)                  # {"id":1,"name":"Ada","email":null,"role":"u
 var tree = parseJsonLimited(untrusted, maxDepth = 64)
 ```
 
+## Codecs
+
+`deriveJson(T)` generates specialised overloads. It must run where the fields
+are visible (normally the defining module).
+
+```nim
+type User = object
+  id: int
+  name: string
+  email: Opt[string]
+  role: Role = Role.user
+
+deriveJson(User)
+
+# Optional second argument: document key per field.
+# Optional third argument: fields that take no part in (de)serialisation.
+type Account = object
+  id: int
+  name: string
+  email: Opt[string]
+
+deriveJson(Account, {"name": "full_name"}, ["email"])
+echo writeJson(Account(id: 5, name: "ACME"))   # {"id":5,"full_name":"ACME"}
+```
+
+The generated reader compares keys in place (`strEquals`), assigns fields
+directly, applies declared defaults before the member loop, and honours
+`allowMissingKeys`, `allowExtraKeys` and `typeFieldName`. `parseJsonAs[T]`
+combines parse and decode in one call.
 ## Depth and failure behaviour
 
 Untrusted input is the reason this package exists:
