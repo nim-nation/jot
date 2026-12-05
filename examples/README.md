@@ -1,16 +1,17 @@
 # jot examples
 
-Each file is standalone and focuses on one layer. They are compiled and run by
-`ci/check.sh`, so they stay in sync with the API.
+Each file is standalone, imports only the layers it needs, and focuses on one
+layer. For the full decision guide, see [`../docs/guide.md`](../docs/guide.md). They are compiled and run by `ci/check.sh`, so they stay in sync with the
+API.
 
-| File | Shows |
-|------|-------|
-| [`parse_and_read.nim`](parse_and_read.nim) | `parseJsonLimited`, `maxDepth`, `errorMsg`, `{}`, `elem`, `at`, null on missing |
-| [`build_document.nim`](build_document.nim) | `JsonBuilder`, `field`, arrays, `finish`, `pretty` |
-| [`literals.nim`](literals.nim) | `%*` and `json"..."`, runtime values inside literals |
-| [`write_text.nim`](write_text.nim) | generic `writeJson`, `JsonWriter`, escaping |
-| [`codec.nim`](codec.nim) | `deriveJson`, rename/skip, `parseJsonAs`, `JsonOptions` |
-| [`request_handler.nim`](request_handler.nim) | end-to-end: validate input, decode, build a reply |
+| File | Imports | Shows |
+|------|---------|-------|
+| [`parse_and_read.nim`](parse_and_read.nim) | `jot/parse`, `jot/dom` | `parseJsonLimited`, `maxDepth`, `errorMsg`, `{}`, `elem`, `at`, null on missing |
+| [`build_document.nim`](build_document.nim) | `jot/build`, `jot/dom` | `JsonBuilder`, `field`, arrays, `finish`, `pretty` |
+| [`literals.nim`](literals.nim) | `jot`, `jot/dom` | `%*` and `json"..."`, runtime values inside literals |
+| [`write_text.nim`](write_text.nim) | `jot/write` | generic `writeJson`, `JsonWriter`, escaping |
+| [`codec.nim`](codec.nim) | `jot/codec`, `jot/parse` | `deriveJson`, rename/skip, `parseJsonAs`, `JsonOptions` |
+| [`request_handler.nim`](request_handler.nim) | `jot/build`, `jot/parse`, `jot/dom`, `jot/codec` | end-to-end: validate input, decode, build a reply |
 
 ## Run one
 

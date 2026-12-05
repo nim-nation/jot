@@ -4,7 +4,10 @@
 ## encode the answer with the builder. No input shape is assumed.
 
 import std/[json, opt, syncio]
-import jot
+import jot/build
+import jot/parse
+import jot/dom
+import jot/codec
 
 type
   NewOrder = object

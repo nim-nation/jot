@@ -1,5 +1,6 @@
 import std/[json, syncio]
 import jot
+import jot/dom
 
 let id = 7
 let doc = %*{"a": 1, "b": [true, nil, "x"], "c": {"d": id}}

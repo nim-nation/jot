@@ -1,5 +1,5 @@
 import std/syncio
-import jot
+import jot/codec
 
 type T = object
   a: int

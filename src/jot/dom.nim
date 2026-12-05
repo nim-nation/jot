@@ -1,9 +1,16 @@
 ## Read-side helpers on top of std/json.
+##
+## Use this module for ad-hoc reads, validation and dynamic keys. It is not a
+## parser and does not build anything; pair it with `jot/parse` or
+## `jot/build`. Lookups scan the flat buffer, so decode into a typed object
+## when the same document is read repeatedly in a hot path.
 
 import std/[json, strutils, assertions]
 import jot/common
+import jot/render
 
 export json
+export render
 
 proc `{}`*(n: JsonNode; key: string): JsonNode =
   ## Object member lookup on a node. std/json only defines `{}` for JsonTree.
@@ -13,40 +20,6 @@ proc `{}`*(n: JsonNode; key: string): JsonNode =
       if k == key:
         return v
   result = nullJson()
-
-proc emitJson(n: JsonNode; r: var string; depth: int) =
-  if depth > JotMaxDepth:
-    raiseAssert "jot: JSON nesting exceeds JotMaxDepth"
-  case kind(n)
-  of JNull:  r.add "null"
-  of JBool:  r.add (if getBool(n): "true" else: "false")
-  of JInt:   r.add $getInt(n)
-  of JFloat: r.add $getFloat(n)
-  of JString: escapeJson(getStr(n), r)
-  of JArray:
-    r.add '['
-    var first = true
-    for el in items(n):
-      if not first: r.add ','
-      first = false
-      emitJson(el, r, depth + 1)
-    r.add ']'
-  of JObject:
-    r.add '{'
-    var first = true
-    for k, v in pairs(n):
-      if not first: r.add ','
-      first = false
-      escapeJson(k, r)
-      r.add ':'
-      emitJson(v, r, depth + 1)
-    r.add '}'
-
-proc `$`*(n: JsonNode): string =
-  ## Compact JSON for a node. The tree is expected to respect JotMaxDepth;
-  ## parseJsonLimited and JsonBuilder enforce that.
-  result = ""
-  emitJson(n, result, 0)
 
 proc elem*(n: JsonNode; i: int): JsonNode =
   ## The i-th array element, or a `null` node when out of range (or not an
@@ -115,7 +88,7 @@ proc emitPretty(n: JsonNode; r: var string; level, indent, depth: int) =
       for i in 0..<level: r.add ' '
       r.add '}'
   else:
-    emitJson(n, r, depth)
+    r.add $n
 
 proc pretty*(n: JsonNode; indent = 2): string =
   ## Indented JSON for a node, bounded by JotMaxDepth.

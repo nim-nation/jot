@@ -5,6 +5,10 @@
 ## `maxDepth` bounds. `std/json`'s own parser hard-codes 1000 levels in a
 ## private constant, so a lower per-document limit has to sit above its token
 ## API rather than inside it.
+##
+## Use this module for any input that crosses a trust boundary. Every failure
+## (syntax error, empty input, trailing text, too much nesting) produces one
+## `(null "message")` tree instead of a partial document.
 
 import std/[json, parsejson, streams, parseutils, assertions]
 import jot/common
@@ -157,6 +161,8 @@ proc parseJsonLimited*(stream: Stream; filename = "";
 
 proc parseJsonLimited*(buffer: string; filename = "input";
                        maxDepth = JotMaxDepth): JsonTree =
+  ## Parse a string. On failure the result is one `(null "message")` tree;
+  ## use `hasError` and `errorMsg` to inspect it.
   result = parseInto(newStringStream(buffer), filename, maxDepth)
 
 proc parseFileLimited*(filename: string; maxDepth = JotMaxDepth): JsonTree =

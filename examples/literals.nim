@@ -5,6 +5,7 @@
 
 import std/[json, syncio]
 import jot
+import jot/dom
 
 const DefaultRetries = 3
 

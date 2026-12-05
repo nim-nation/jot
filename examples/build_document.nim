@@ -4,7 +4,8 @@
 ## back and no intermediate DOM is allocated per level.
 
 import std/[json, syncio]
-import jot
+import jot/build
+import jot/dom
 
 type
   Item = object

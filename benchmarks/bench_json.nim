@@ -9,7 +9,7 @@
 ## the work and so a silent correctness change is visible in the output.
 
 import std/[json, monotimes, times, syncio, strutils]
-import jot
+import jot/[parse, build, write]
 
 const
   Iters = 2000

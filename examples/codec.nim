@@ -4,7 +4,8 @@
 ## specialised to the object. It must run where the fields are visible.
 
 import std/[json, opt, syncio]
-import jot
+import jot/codec
+import jot/parse
 
 type
   Role = enum user, admin

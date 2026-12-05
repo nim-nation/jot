@@ -1,7 +1,16 @@
 ## Runtime JSON builder over std/json's flat token buffer.
+##
+## Use the builder when the shape depends on runtime data or control flow:
+## loops that emit repeated members, optional sections, objects assembled in
+## several steps. `%*` is a small convenience that expands to these calls.
+##
+## Containers must be opened and closed in order. `finish` asserts on an
+## unbalanced tree, and every open container counts against `maxDepth`.
 
 import std/[json, assertions]
 import jot/common
+
+export json
 
 when defined(nimony):
   {.feature: "untyped".}   # generic put bodies are sem-checked at instantiation
@@ -29,10 +38,18 @@ proc closeContainer(b: JsonBuilder) =
   b.tree.buf.closeTag()
   dec b.depth
 
-proc objectStart*(b: JsonBuilder) = b.openContainer JKObject.tagId
-proc objectEnd*(b: JsonBuilder) = b.closeContainer()
-proc arrayStart*(b: JsonBuilder) = b.openContainer JKArray.tagId
-proc arrayEnd*(b: JsonBuilder) = b.closeContainer()
+proc objectStart*(b: JsonBuilder) =
+  ## Open an object. Pair with `objectEnd`.
+  b.openContainer JKObject.tagId
+proc objectEnd*(b: JsonBuilder) =
+  ## Close the object opened last.
+  b.closeContainer()
+proc arrayStart*(b: JsonBuilder) =
+  ## Open an array. Pair with `arrayEnd`.
+  b.openContainer JKArray.tagId
+proc arrayEnd*(b: JsonBuilder) =
+  ## Close the array opened last.
+  b.closeContainer()
 
 proc keyStart*(b: JsonBuilder; k: string) =
   ## Open one object member and write its key. Pair with `keyEnd` after the
@@ -51,11 +68,18 @@ template field*(b: JsonBuilder; k: string; body: untyped) =
   body
   keyEnd(b)
 
-proc put*(b: JsonBuilder; s: string) = b.tree.buf.addStrLit s
-proc put*(b: JsonBuilder; i: int) = b.tree.buf.addIntLit int64(i)
-proc put*(b: JsonBuilder; f: float) = b.tree.buf.addFloatLit f
+proc put*(b: JsonBuilder; s: string) =
+  ## Append a string value.
+  b.tree.buf.addStrLit s
+proc put*(b: JsonBuilder; i: int) =
+  ## Append an integer value.
+  b.tree.buf.addIntLit int64(i)
+proc put*(b: JsonBuilder; f: float) =
+  ## Append a float value.
+  b.tree.buf.addFloatLit f
 
 proc put*(b: JsonBuilder; v: bool) =
+  ## Append `true` or `false`.
   b.tree.buf.buildTree (if v: JKTrue.tagId else: JKFalse.tagId):
     discard
 

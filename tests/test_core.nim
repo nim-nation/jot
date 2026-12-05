@@ -1,5 +1,5 @@
 import std/[json, syncio, assertions]
-import jot
+import jot/[dom, build, parse, write]
 
 template check(a, b) =
   let xx = a

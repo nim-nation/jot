@@ -5,7 +5,7 @@
 ## by the writer, never by the caller.
 
 import std/[json, opt, syncio]
-import jot
+import jot/write
 
 type
   Event = object
@@ -25,20 +25,25 @@ let event = Event(
   note: none[string](),
 )
 
-# The generic writer covers objects, enums, seqs, Opt and JsonNode.
+# writeJson(value) creates a JsonWriter, walks the object field by field and
+# returns the text. Field order is declaration order; seqs become arrays and
+# none becomes null.
 echo writeJson(event)
 
-# Hand-written output: useful when the shape is assembled incrementally.
+# The manual form is for shapes assembled incrementally. The writer owns the
+# punctuation: key() adds the comma between members, put() adds commas between
+# array elements, and put() escapes strings. Never write { } [ ] , : or escapes
+# by hand.
 var w = initJsonWriter()
 objectStart(w)
-key(w, "service")
-put(w, "billing")
+key(w, "service")                   # starts one member: "service":
+put(w, "billing")                   # value for that member
 key(w, "quote")
-put(w, "line \"one\"\nline two")     # escaping is the writer's job
+put(w, "line \"one\"\nline two")    # escaping is the writer's job
 key(w, "attempts")
-arrayStart(w)
+arrayStart(w)                       # the array is the value of "attempts"
 put(w, 1)
 put(w, 2)
 arrayEnd(w)
 objectEnd(w)
-echo finish(w)
+echo finish(w)                      # asserts every container is closed

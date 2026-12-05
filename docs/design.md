@@ -1,5 +1,17 @@
 # jot design
 
+How the pieces are built. For when and how to use them, see
+[`guide.md`](guide.md).
+
+## Module layout
+
+`jot.nim` is intentionally small: it re-exports `percent`, `literal` and
+`render` (the `$` for a `JsonNode`). `parse`, `dom`, `write` and `codec` are
+opt-in modules, so importing `jot` does not bring the parser, the writer or the
+codecs into a module that only builds a document. `percent` and `literal`
+re-export `build`, because the code they expand to calls the builder at the use
+site.
+
 `jot` is a layer on top of `std/json`, not a replacement. `std/json` owns the
 DOM model (`JsonTree` over a flat `nifcore.TokenBuf`, `JsonNode` as a cursor)
 and the JSON lexer (`std/parsejson`: literal scanning, escape decoding, number
@@ -71,10 +83,11 @@ body (`deferExpansion`), and requires an object type. For each field it emits:
   member loop.
 
 Optional arguments map a Nim field to a document key (`{"name":
-"full_name"}`) and drop fields from the codec (`["email"]`); both are checked
-against the declared fields, so a typo is a compile error instead of a silent
-mismatch. A repeated `deriveJson` for the same type would generate duplicate
-overloads, so one type has exactly one codec.
+"full_name"}`) and drop fields from the codec (`["email"]`). Rename keys are
+applied to declared fields; `skip` also validates that every name exists, so a
+typo there is a compile error instead of a silent mismatch. A repeated
+`deriveJson` for the same type would generate duplicate overloads, so one type
+has exactly one codec.
 The generated Nim text is parsed with `nimparser` and the concrete field types
 and default expressions are substituted as NIF subtrees, so nothing depends on
 re-parsing type names.
@@ -83,8 +96,9 @@ re-parsing type names.
 
 - Parser: `depth >= maxDepth` before opening a container.
 - Builder and writer: `stack.len >= maxDepth` in `openContainer`.
-- Walkers (`$`, `pretty`, `==`, the literal depth check): `depth > JotMaxDepth`
-  aborts with an assertion instead of growing the stack.
+- Renderers (`$`, `pretty`): `depth > JotMaxDepth` aborts with an assertion
+  instead of growing the stack. `==` and `elem` trust the same invariant: every
+  tree that crosses the public API was bounded when parsed or built.
 - `JsonNode` is a cursor into a finite token buffer with no cycles, so the only
   way to loop forever is to stop advancing a cursor. The parser's loop is the
   only hand-written loop over external input, and it advances on every

@@ -1,129 +1,232 @@
 # jot
 
-Efficient JSON handling for Nimony, built on `std/json`'s flat NIF token
-buffer.
+Small JSON extensions for Nimony, built on `std/json`'s flat NIF buffer.
 
 `jot` does not replace `std/json`. It keeps the same DOM (`JsonTree` over a
-`nifcore.TokenBuf`, `JsonNode` as a cursor), the same parser front end
-(`std/parsejson`), and the same `toJson` / `fromJson` dispatch. It adds the
-pieces an application needs on top: a depth limit that is actually
-configurable, a builder, compile-time literals, derived codecs, and a direct
-text writer.
+`nifcore.TokenBuf`, `JsonNode` as a cursor) and the same parser front end
+(`std/parsejson`). It adds compile-time constructors and, as separate opt-in
+modules, a depth-limited parser, a builder, a direct writer and typed codecs.
 
-## What it gives you
+## Start with the smallest import
 
-| Layer | API | Notes |
-|-------|-----|-------|
-| Parsing | `parseJsonLimited`, `parseFileLimited` | `maxDepth` (default 256) enforced while parsing |
-| Building | `JsonBuilder` | append-only, depth-limited, no intermediate text |
-| Macro | `%*{"a": 1}` / `%*[...]` | expires to builder calls; keys checked at compile time |
-| Literal | `json"""..."""` | parsed and validated during compilation |
-| Codecs | `deriveJson(T)` | specialised `toJson` / `fromJson` / `writeJson` |
-| Writing | `JsonWriter`, `writeJson` | text output without building a DOM |
-| DOM | `$`, `{}`, `==`, `at`, `pretty`, `elem` | JSON Pointer is RFC 6901 |
+```nim
+import std/syncio
+import jot
 
-## Example
+let doc = %*{
+  "service": "billing",
+  "retries": 3,
+  "endpoints": ["/invoices", "/payments"],
+}
+echo $doc
+# {"service":"billing","retries":3,"endpoints":["/invoices","/payments"]}
+```
+
+`import jot` gives you:
+
+- `%*{...}` and `%*[...]`
+- `json"""..."""`
+- `$` for a `JsonNode`
+- `JsonBuilder`, because the constructors expand to builder calls
+
+Everything else is opt-in:
+
+| Import | Adds | Use it for |
+|--------|------|------------|
+| `jot/parse` | `parseJsonLimited`, `parseFileLimited` | input from outside the program |
+| `jot/dom` | `{}`, `at`, `pretty`, `elem`, `==` | ad-hoc reads and validation |
+| `jot/build` | `JsonBuilder` | dynamic shapes and loops |
+| `jot/write` | `JsonWriter`, `writeJson` | text output without a tree |
+| `jot/codec` | `deriveJson`, `parseJsonAs` | stable mappings to Nim types |
+
+A module that only builds a payload never imports the parser, the writer or the
+codecs.
+
+## When to use which layer
+
+| Situation | Use |
+|-----------|-----|
+| Fixed shape, keys known at compile time | `%*` |
+| Whole JSON text fixed at compile time | `json"..."` |
+| Shape depends on loops or conditions | `JsonBuilder` |
+| Only the text is needed (logs, responses) | `JsonWriter` / `writeJson` |
+| Need to inspect or modify the document | parse/builder + `jot/dom` |
+| Input crosses a trust boundary | `parseJsonLimited` |
+| Stable mapping to a Nim object | `deriveJson` + `parseJsonAs` / `fromJson` |
+| One-off decode, no type | `jot/dom` |
+| Parse and decode errors handled separately | `parseJsonLimited` + `fromJson` |
+
+## Constructors
+
+`%*` builds objects and arrays from source values. Values may be runtime
+expressions; keys must be string literals and duplicates are compile errors.
+
+```nim
+let id = 7
+let doc = %*{"id": id, "tags": ["a", "b"], "flags": {"async": true}}
+```
+
+`json"..."` parses and validates a constant string during compilation, then
+emits the same builder calls. Literals are capped at 256 KiB and 128 levels.
+
+See [Constructors](docs/guide.md#constructors).
+
+## Parse untrusted input
 
 ```nim
 import std/[json, syncio]
-import jot
+import jot/parse
 
-let doc = %*{"id": 42, "tags": ["math", "logic"], "active": true}
-echo $doc
-
-let cfg = json"""{"host": "localhost", "port": 8080}"""
-echo cfg{"host"}.getStr
-
-type User = object
-  id: int
-  name: string
-  email: Opt[string]
-  role: Role = Role.user
-
-deriveJson(User)
-
-let u = User(id: 1, name: "Ada")
-echo writeJson(u)                  # {"id":1,"name":"Ada","email":null,"role":"user"}
-
-var tree = parseJsonLimited(untrusted, maxDepth = 64)
+var tree = parseJsonLimited(body, maxDepth = 64)
+if hasError(tree):
+  echo errorMsg(tree)
+else:
+  echo len(tree.root)
 ```
 
-Runnable examples, one per layer, live in [`examples/`](examples/);
-`examples/run-all.sh` runs all of them.
+Any syntax error or over-depth document becomes one `(null "message")` tree,
+never a partial document. `maxDepth` defaults to `JotMaxDepth = 256`; lower it
+for narrow formats. `parseFileLimited` also turns an unreadable file into an
+error tree.
 
-## Codecs
+See [Parsing](docs/guide.md#parsing-untrusted-input).
 
-`deriveJson(T)` generates specialised overloads. It must run where the fields
-are visible (normally the defining module).
+## Read with DOM helpers
 
 ```nim
-type User = object
-  id: int
-  name: string
-  email: Opt[string]
-  role: Role = Role.user
+import std/[json, syncio]
+import jot/parse
+import jot/dom
+
+var tree = parseJsonLimited("""{"user":{"roles":["admin","dev"]}}""")
+echo tree.root{"user"}{"roles"}.elem(1).getStr
+echo at(tree.root, "/user/roles/0").getStr
+echo pretty(tree.root)
+```
+
+Missing members and missing pointer paths give a real `null` node, not an
+exception. See [Reading](docs/guide.md#reading-documents).
+
+## Build dynamic documents
+
+```nim
+import std/[json, syncio]
+import jot/build
+import jot/dom
+
+let b = initJsonBuilder()
+objectStart(b)
+field(b, "ok"): put(b, true)
+field(b, "items"):
+  arrayStart(b)
+  for i in 0..<3:
+    put(b, i)
+  arrayEnd(b)
+objectEnd(b)
+echo $finish(b)
+```
+
+Containers must stay balanced; `finish` asserts otherwise. See
+[Building](docs/guide.md#building-dynamic-documents).
+
+## Write text directly
+
+```nim
+import std/syncio
+import jot/write
+
+var w = initJsonWriter()
+objectStart(w)
+key(w, "service")
+put(w, "billing")
+key(w, "attempts")
+arrayStart(w)
+put(w, 1)
+put(w, 2)
+arrayEnd(w)
+objectEnd(w)
+echo finish(w)     # {"service":"billing","attempts":[1,2]}
+```
+
+The writer owns commas, colons and escaping. `writeJson(value)` is the shortcut
+for a whole value. See [Writing](docs/guide.md#writing-text-directly).
+
+## Typed codecs
+
+```nim
+import std/[json, opt, syncio]
+import jot/codec
+import jot/parse
+
+type
+  Role = enum user, admin
+  User = object
+    id: int
+    name: string
+    email: Opt[string]
+    role: Role = Role.user
 
 deriveJson(User)
 
-# Optional second argument: document key per field.
-# Optional third argument: fields that take no part in (de)serialisation.
-type Account = object
-  id: int
-  name: string
-  email: Opt[string]
+let u = User(id: 1, name: "Ada", email: some("ada@example.com"),
+             role: Role.admin)
+echo writeJson(u)
 
-deriveJson(Account, {"name": "full_name"}, ["email"])
-echo writeJson(Account(id: 5, name: "ACME"))   # {"id":5,"full_name":"ACME"}
+let back = parseJsonAs[User](writeJson(u))
+echo back.id, " ", back.name
 ```
 
-The generated reader compares keys in place (`strEquals`), assigns fields
-directly, applies declared defaults before the member loop, and honours
-`allowMissingKeys`, `allowExtraKeys` and `typeFieldName`. `parseJsonAs[T]`
-combines parse and decode in one call.
-## Depth and failure behaviour
+`deriveJson` generates specialised `toJson`, `writeJson` and `fromJson`
+overloads. Optional arguments rename fields or exclude them:
 
-Untrusted input is the reason this package exists:
+```nim
+deriveJson(Account, {"name": "full_name"}, ["email"])
+```
 
-- `parseJsonLimited` refuses a document nested deeper than `maxDepth` and
-  returns a single `(null "message")` document. Every reader can still
-  traverse it; `errorMsg(tree)` says what happened.
-- A malformed document behaves the same way. A broken document is never
-  accepted as a shorter valid one.
-- `JsonBuilder`, `JsonWriter`, `$` and `pretty` all enforce the same limit, so
-  a tree that exists is a tree that can be walked.
-- Every loop in the parser consumes one token per iteration: there is no state
-  in which progress stops without `maxDepth` or EOF ending it.
+The reader applies declared defaults and honours `allowMissingKeys`,
+`allowExtraKeys` and `typeFieldName`. See
+[Codecs](docs/guide.md#typed-codecs).
 
-## Compile-time limits
+## Limits and failure modes
 
-`json"""..."""` and `%*` are expanded by one NIF plugin binary
-(`src/jot/deps/jotplugin.nim`). The literal transform refuses inputs over
-256 KiB or 128 levels deep and tells you to parse at runtime instead, so a
-single literal cannot blow up compile time or generated code.
+| Failure | Result |
+|---------|--------|
+| Invalid/empty/trailing JSON, or nesting over `maxDepth` | one `(null "message")` tree |
+| Builder/writer nesting over `maxDepth` | assertion |
+| Unbalanced builder/writer, wrong `key`/`put` order | assertion |
+| Type mismatch or missing/extra key in `fromJson` | `ValueError`, reason in `opts.readError` |
+| Unreadable file in `parseFileLimited` | error tree |
+
+`parseJsonAs` uses a copy of `JsonOptions`, so use `parseJsonLimited` +
+`fromJson` when you need `readError`.
+
+`JsonBuilder` and `JsonWriter` are single-threaded values. A `JsonTree` is
+move-only; a `JsonNode` is copyable and keeps its buffer alive. See
+[Failure modes](docs/guide.md#failure-modes) and
+[Limits](docs/guide.md#limits-and-threading).
+
+## Documentation
+
+- [Usage guide](docs/guide.md): every layer, when to use it, and how.
+- [Design](docs/design.md): parser, plugin and codec internals.
+- [Examples](examples/): one runnable file per layer.
+- [Agent notes](AGENTS.md): invariants for contributors.
 
 ## Build and test
 
-The package needs a Nimony toolchain whose `std/json` exports `nifcore`
-(`export nifcore`) and makes `readError` public. Until that lands, point at a
-checkout carrying the change:
+The package needs a Nimony toolchain whose `std/json` exports `nifcore` and
+makes `readError` public. Until that lands, point at a checkout carrying the
+change:
 
 ```sh
 NIMONY=~/Development/projects/nimony-src/bin/nimony ./ci/check.sh
 ```
 
 `ci/check.sh` runs the runtime tests, the expected-failure fixtures and the
-examples. Benchmarks:
+examples. Benchmarks and individual examples:
 
 ```sh
 NIMONY=~/Development/projects/nimony-src/bin/nimony
 $NIMONY c -d:release -r benchmarks/bench_json.nim
+$NIMONY c -r examples/parse_and_read.nim
 ```
-
-## Notes
-
-- `deriveJson` generates field accesses, so it must run in a module that can
-  see the fields (normally the defining module).
-- `%*` object keys must be string literals, and a repeated key is a compile
-  error rather than "last one wins".
-- `JsonWriter` and `JsonBuilder` are single-threaded values; each thread gets
-  its own.

@@ -5,7 +5,8 @@
 ## walker below can recurse without a guard of its own.
 
 import std/[json, syncio]
-import jot
+import jot/parse
+import jot/dom
 
 proc describe(label: string; t: var JsonTree) =
   if hasError(t):

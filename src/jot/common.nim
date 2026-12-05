@@ -1,4 +1,8 @@
 ## Shared limits and small helpers.
+##
+## Most applications import a higher layer. These symbols are public because
+## the NIF plugin and hand-written codecs use them: a depth constant, a string
+## escaper, real null nodes and the error-tree shape.
 
 import std/json
 

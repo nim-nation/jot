@@ -1,5 +1,6 @@
 import std/[json, syncio, opt]
-import jot
+import jot/codec
+import jot/parse
 
 type Role = enum user, admin
 type User = object
