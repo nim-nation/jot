@@ -48,6 +48,9 @@ echo writeJson(u)                  # {"id":1,"name":"Ada","email":null,"role":"u
 var tree = parseJsonLimited(untrusted, maxDepth = 64)
 ```
 
+Runnable examples, one per layer, live in [`examples/`](examples/);
+`examples/run-all.sh` runs all of them.
+
 ## Codecs
 
 `deriveJson(T)` generates specialised overloads. It must run where the fields
@@ -108,8 +111,8 @@ checkout carrying the change:
 NIMONY=~/Development/projects/nimony-src/bin/nimony ./ci/check.sh
 ```
 
-`ci/check.sh` runs the runtime tests and the expected-failure fixtures.
-Benchmarks:
+`ci/check.sh` runs the runtime tests, the expected-failure fixtures and the
+examples. Benchmarks:
 
 ```sh
 NIMONY=~/Development/projects/nimony-src/bin/nimony
