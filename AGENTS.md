@@ -12,4 +12,4 @@
 - NIF plugins live under src/jot/deps. They emit calls to the runtime API, not raw nifcore details.
 - Plugin limits are compile-time: JotPluginMaxBytes (256 KiB), JotPluginMaxDepth (128).
 - Usage documentation lives in README.md and docs/guide.md; internals in docs/design.md. Update the guide when an API or an import boundary changes.
-- Run tests with: NIMONY=~/Development/projects/nimony-src/bin/nimony ./ci/check.sh
+- Run tests with: ./ci/check.sh

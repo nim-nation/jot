@@ -16,15 +16,6 @@ API.
 ## Run one
 
 ```sh
-NIMONY=~/Development/projects/nimony-src/bin/nimony
-$NIMONY c -r examples/parse_and_read.nim
-```
-
-Until the `std/json` change lands upstream, point `NIMONY` at a checkout that
-exports `nifcore` and makes `readError` public. Afterwards the installed
-toolchain is enough:
-
-```sh
 nimony c -r examples/parse_and_read.nim
 ```
 
@@ -33,7 +24,7 @@ nimony c -r examples/parse_and_read.nim
 ```sh
 ./examples/run-all.sh
 # or with a specific toolchain
-NIMONY=~/Development/projects/nimony-src/bin/nimony ./examples/run-all.sh
+./examples/run-all.sh
 ```
 
 Expected highlights:

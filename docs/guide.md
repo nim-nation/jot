@@ -608,7 +608,7 @@ them.
 ## Running examples and tests
 
 ```sh
-NIMONY=~/Development/projects/nimony-src/bin/nimony
+NIMONY=nimony
 $NIMONY c -r examples/parse_and_read.nim
 $NIMONY c -r examples/build_document.nim
 $NIMONY c -r examples/literals.nim

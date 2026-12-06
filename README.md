@@ -221,14 +221,14 @@ makes `readError` public. Until that lands, point at a checkout carrying the
 change:
 
 ```sh
-NIMONY=~/Development/projects/nimony-src/bin/nimony ./ci/check.sh
+./ci/check.sh
 ```
 
 `ci/check.sh` runs the runtime tests, the expected-failure fixtures and the
 examples. Benchmarks and individual examples:
 
 ```sh
-NIMONY=~/Development/projects/nimony-src/bin/nimony
+NIMONY=nimony
 $NIMONY c -d:release -r benchmarks/bench_json.nim
 $NIMONY c -r examples/parse_and_read.nim
 ```
