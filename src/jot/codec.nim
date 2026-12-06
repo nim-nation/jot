@@ -13,6 +13,10 @@
 ## one codec per type: a second `deriveJson` for the same type would create
 ## duplicate overloads.
 ##
+## Future: `lattice` (a sibling package) provides a format-neutral
+## `deriveCodec(T)` over the same NIF substrate. When it stabilises, this
+## module can delegate `deriveJson` to it; see docs/design.md.
+##
 ## The generated reader is strict by default: a missing field without a
 ## default, or an unknown member, raises. `JsonOptions` relaxes either side.
 ## The error text is stored in `opts.readError`.

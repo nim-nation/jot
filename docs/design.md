@@ -115,3 +115,18 @@ The package uses `nifcore` through `std/json`'s re-export and writes
 `JsonOptions.readError` for reader diagnostics. Both are small upstream
 changes: `export nifcore` and `readError*` public (nim-lang/nimony#3345).
 Everything else is package-local, including the depth limit.
+
+## Cross-format codecs (lattice)
+
+`lattice` is a sibling package with a NIF-backed value model and a
+format-neutral codec. TOML (`tome`) and YAML (`yurt`) parse into its
+`ValueNode`; the JSON-compatible subset can be viewed as a `JsonNode`
+without a copy through `lattice/json.asJson`. `lattice.deriveCodec(T)` is a
+NIF plugin that generates a default-aware `decode` overload for an object,
+and `lattice/json.toJson` copies dates and bytes into the JSON conventions.
+
+jot's DOM and public API stay unchanged. The bridge is the only dependency
+direction: a program that imports both can convert at the edge and keep using
+`jot/dom` and `jot/codec`. In a later revision `jot/codec` can delegate
+`deriveJson` to `deriveCodec`, and `jot/dom` can accept `ValueNode`, so one
+codec serves JSON, TOML, YAML and TOON.
