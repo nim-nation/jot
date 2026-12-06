@@ -44,15 +44,15 @@ proc main() {.raises.} =
   let acc = parseJsonAs[Account]("""{"id":5,"full_name":"ACME"}""")
   echo "account: ", acc.id, " ", acc.name, " ", acc.email.isNone
 
-  # Missing keys are an error by default; `readError` carries the diagnostic.
+  # Missing keys are an error by default. Nimony's ErrorCode carries no
+  # message, so the codec reports the error kind only.
   var tree = parseJsonLimited("""{"id":2,"name":"Bob"}""")
-  var c = tree.root
   var opts = JsonOptions()
   try:
-    discard fromJson(c, User, opts)
+    discard fromJson(tree, User, opts)
     echo "missing: no error"
-  except ErrorCode:
-    echo "missing: ", opts.readError
+  except ErrorCode as e:
+    echo "missing: ", e
 
   # Both relaxations can be enabled for a loose producer.
   var loose = parseJsonLimited("""{"id":2,"name":"Bob","tmux":true}""")

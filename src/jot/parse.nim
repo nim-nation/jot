@@ -14,6 +14,7 @@
 ## `rejectDuplicateKeys = false` only for a producer you control.
 
 import std/[json, parsejson, streams, parseutils, assertions]
+import nifcore          # TokenBuf operations used through JsonTree.buf
 import jot/common
 
 export parsejson

@@ -8,6 +8,7 @@
 ## unbalanced tree, and every open container counts against `maxDepth`.
 
 import std/[json, assertions]
+import nifcore          # TokenBuf operations used through JsonTree.buf
 import jot/common
 
 export json

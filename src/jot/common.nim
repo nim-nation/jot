@@ -5,6 +5,7 @@
 ## escaper, real null nodes and the error-tree shape.
 
 import std/json
+import nifcore          # TokenBuf operations used through JsonTree.buf
 
 const
   JotMaxDepth* = 256
@@ -42,7 +43,6 @@ proc nullJson*(): JsonNode =
 proc errorTree*(msg: string): JsonTree =
   ## A well-formed document that is exactly one `(null "msg")` error node.
   result = createJsonTree()
-  result.readError = msg
   result.buf.openTag JKNull.tagId
   result.buf.addStrLit msg
   result.buf.closeTag()

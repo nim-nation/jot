@@ -46,13 +46,12 @@ proc main() {.raises.} =
   echo "parseJsonAs: ", direct.id, " ", direct.role
 
   var missing = parseJsonLimited("""{"id":2,"name":"Bob"}""")
-  var mc = missing.root
   var mo = JsonOptions()
   try:
-    discard fromJson(mc, User, mo)
+    discard fromJson(missing, User, mo)
     echo "missing: no error"
-  except ErrorCode:
-    echo "missing: ", mo.readError
+  except ErrorCode as e:
+    echo "missing: ", e
 
   var relaxed = parseJsonLimited("""{"id":2,"name":"Bob"}""")
   var rc = relaxed.root
@@ -61,13 +60,12 @@ proc main() {.raises.} =
   echo "relaxed: ", r.id, " ", r.role, " ", r.email.isNone
 
   var extra = parseJsonLimited("""{"id":3,"name":"C","email":null,"role":"user","x":1}""")
-  var ec = extra.root
   var eo = JsonOptions()
   try:
-    discard fromJson(ec, User, eo)
+    discard fromJson(extra, User, eo)
     echo "extra: no error"
-  except ErrorCode:
-    echo "extra: ", eo.readError
+  except ErrorCode as e:
+    echo "extra: ", e
 
   var extraOk = parseJsonLimited("""{"id":3,"name":"C","email":null,"role":"user","x":1}""")
   var xc = extraOk.root
