@@ -1,6 +1,5 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-"$root/run-tests.sh"
 "$root/ci/check_fail.sh"
-"$root/examples/run-all.sh"
+# Tests (incl. examples/run-all.sh) live in run-tests.sh, a separate CI job.
