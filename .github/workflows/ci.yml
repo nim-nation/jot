@@ -84,6 +84,19 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  bench:
+    name: bench
+    needs: [build]
+    # Manual only: benchmark noise is not a PR gate.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nim-nation/actions/fetch-deps@v1
+      - name: Benchmark (JSON)
+        run: nimony c -r -d:release benchmarks/bench_json.nim
+
   clean-clone:
     name: clean clone
     runs-on: ubuntu-24.04
