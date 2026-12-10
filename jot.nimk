@@ -3,5 +3,9 @@ author        = "nim-nation"
 description   = "Efficient JSON handling for Nimony on top of std/json's flat NIF buffer"
 license       = "MIT"
 srcDir        = "src"
+compiler      = "nimony"
 
 requires "nim >= 0.6.5"
+
+task check, "static checks", "sh ci/check.sh"
+task test, "test suite", "sh run-tests.sh"
